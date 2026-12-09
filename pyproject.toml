@@ -1,0 +1,18 @@
+[project]
+name = "software-dev-assistant"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "langchain>=1.5.3",
+    "langchain-google-genai>=4.6.0",
+    "pydantic>=2.14.4",
+    "streamlit>=1.68.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
