@@ -33,3 +33,17 @@ The repository has no commit history yet, so no established commit convention ca
 ## Configuration & Secrets
 
 Copy `.env.example` to `.env` and set `LLM_PROVIDER`, `LLM_MODEL`, and the relevant provider API key. Keep credentials in the ignored `.env` file; update `.env.example` with placeholders when configuration changes.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs are tracked as local Markdown files in `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Triage uses the five default label names as status values. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This repository uses a single-context layout. See `docs/agents/domain.md`.
