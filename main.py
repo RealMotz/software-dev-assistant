@@ -5,35 +5,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from src.chains import generate_prd, generate_use_case, respond_to_conversation
-
-
-def main_loop(model: BaseChatModel):
-    print(
-        "Welcome to SpecLab. Type '/prd' to generate a PRD. "
-        "Type 'exit' or 'quit' or 'q' to quit."
-    )
-
-    history: list[BaseMessage] = []
-    while True:
-        message = input("You: ")
-
-        if not message:
-            continue
-
-        if message.lower() in ("exit", "quit", "q"):
-            print("Exiting...")
-            break
-
-        if message.strip().lower() == "/prd":
-            prd = generate_prd(history, model)
-            print(prd.model_dump_json(indent=2))
-            continue
-
-        response: AIMessage = respond_to_conversation(message, history, model)
-        history.append(HumanMessage(content=message))
-        history.append(response)
-
-        print("SpecLab: " + response.text)
+from src.state import ApplicationState
 
 
 def use_case_example(model: BaseChatModel):
@@ -48,6 +20,39 @@ def use_case_example(model: BaseChatModel):
     print(result.model_dump_json(indent=2))
 
 
+def main_loop(model: BaseChatModel):
+    print(
+        "Welcome to SpecLab. Type '/prd' to generate a PRD. "
+        "Type 'exit' or 'quit' or 'q' to quit."
+    )
+
+    state = ApplicationState()
+    while True:
+        message = input("You: ")
+
+        if not message:
+            continue
+
+        if message.lower() in ("exit", "quit", "q"):
+            print("Exiting...")
+            break
+
+        if message.strip().lower() == "/prd":
+            try:
+                candidate = generate_prd(state.history, model)
+                print(candidate.model_dump_json(indent=2))
+            except Exception as exc:
+                print(f"Failed to generate PRD: {exc}")
+            else:
+                state.update_prd(candidate)
+            continue
+
+        response: AIMessage = respond_to_conversation(message, state.history, model)
+        state.add_turn(HumanMessage(content=message), response)
+
+        print("SpecLab: " + response.text)
+
+
 def main():
     model = init_chat_model(
         model=os.environ["LLM_MODEL"],
@@ -55,7 +60,6 @@ def main():
     )
 
     main_loop(model)
-    # use_case_example(model)
 
 
 if __name__ == "__main__":

@@ -156,37 +156,6 @@ def test_prd_rejects_user_story_referencing_missing_use_case(prd_data):
     error.match("User story 'US-001' references unknown use case 'UC-002'")
 
 
-@pytest.fixture
-def valid_prd_data() -> dict:
-    return {
-        "introduction": "An online dessert store.",
-        "objectives": ["Allow customers to purchase desserts online."],
-        "use_cases": [
-            {
-                "id": "UC-001",
-                "name": "Guest checkout",
-                "actor": "Customer",
-                "description": "Purchase without registering.",
-            }
-        ],
-        "user_stories": [
-            {
-                "id": "US-001",
-                "title": "Purchase without an account",
-                "use_case_id": "UC-001",
-                "statement": (
-                    "As a customer, I want to purchase without "
-                    "registering, so that I can check out quickly."
-                ),
-                "acceptance_criteria": [
-                    "Customers can access checkout without logging in."
-                ],
-            }
-        ],
-        "pending_questions": [],
-    }
-
-
 def test_valid_prd(valid_prd_data):
     # Act
     prd = PRD.model_validate(valid_prd_data)
