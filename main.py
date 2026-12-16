@@ -1,66 +1,39 @@
 import os
 
-from langchain.chat_models import init_chat_model
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+import streamlit as st
+from langchain.chat_models import BaseChatModel, init_chat_model
 
-from src.chains import generate_prd, generate_use_case, respond_to_conversation
 from src.state import ApplicationState
+from src.ui.conversation import render_conversation
+from src.ui.deliverables import render_deliverables
+from src.ui.sidebar import render_sidebar
 
+st.set_page_config(
+    page_title="SpecLab",
+    page_icon=":material/description:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
 
-def use_case_example(model: BaseChatModel):
-    requirement = (
-        "Customers must be able to purchase products without creating an account."
-    )
-    result = generate_use_case(requirement, model)
-    print(result)
-    print(type(result))
-    print(result.name)
-    print(result.model_dump())
-    print(result.model_dump_json(indent=2))
+chat_enabled, reset_requested = render_sidebar()
 
+st.header("101 SpecLab", divider="gray")
+chat_col, documents_col = st.columns([2, 1], gap="medium")
 
-def main_loop(model: BaseChatModel):
-    print(
-        "Welcome to SpecLab. Type '/prd' to generate a PRD. "
-        "Type 'exit' or 'quit' or 'q' to quit."
-    )
+if reset_requested or "app_state" not in st.session_state:
+    st.session_state.app_state = ApplicationState()
 
-    state = ApplicationState()
-    while True:
-        message = input("You: ")
+state: ApplicationState = st.session_state.app_state
 
-        if not message:
-            continue
-
-        if message.lower() in ("exit", "quit", "q"):
-            print("Exiting...")
-            break
-
-        if message.strip().lower() == "/prd":
-            try:
-                candidate = generate_prd(state.history, model)
-                print(candidate.model_dump_json(indent=2))
-            except Exception as exc:
-                print(f"Failed to generate PRD: {exc}")
-            else:
-                state.update_prd(candidate)
-            continue
-
-        response: AIMessage = respond_to_conversation(message, state.history, model)
-        state.add_turn(HumanMessage(content=message), response)
-
-        print("SpecLab: " + response.text)
-
-
-def main():
+model: BaseChatModel = None
+if chat_enabled:
     model = init_chat_model(
         model=os.environ["LLM_MODEL"],
         model_provider=os.environ["LLM_PROVIDER"],
     )
 
-    main_loop(model)
+with chat_col:
+    render_conversation(state, model, enabled=chat_enabled)
 
-
-if __name__ == "__main__":
-    main()
+with documents_col:
+    render_deliverables(state, model)

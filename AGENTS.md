@@ -2,14 +2,15 @@
 
 ## Project Structure & Module Organization
 
-`main.py` is the command-line entry point: it reads prompts, initializes a LangChain chat model, and prints the response. `src/` is the package location for additional application code. Keep tests in `tests/`, alongside `tests/test_main.py`. Dependencies and Python requirements live in `pyproject.toml`; `uv.lock` records resolved dependencies. The repository currently has no dedicated assets directory.
+`main.py` is the Streamlit entry point, and `src/cli/` contains the terminal interface. `src/` is the package location for additional application code. Keep tests in `tests/`. Dependencies and Python requirements live in `pyproject.toml`; `uv.lock` records resolved dependencies. The repository currently has no dedicated assets directory.
 
 ## Build, Test, and Development Commands
 
 Use Python 3.15 or newer and `uv` to manage the environment and dependencies.
 
 - `uv sync` installs project and development dependencies.
-- `make run` loads `.env` and starts the interactive application.
+- `make run` loads `.env` and starts the Streamlit app.
+- `make cli` loads `.env` and starts the terminal interface.
 - `make test` runs the pytest suite through `uv`.
 - `uv run ruff check .` checks Python code with Ruff.
 - `uv run ruff format --check .` checks formatting; use `uv run ruff format .` to apply it.

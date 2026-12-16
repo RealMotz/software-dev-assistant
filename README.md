@@ -7,7 +7,6 @@ Configure the model provider, model name, and provider API key in `.env` (see
 make run
 ```
 
-Enter a system prompt and a human message when prompted. The application sends
-both to the configured model and prints its response.
+Use `make cli` for the terminal interface.
 
 Run the tests with `make test`.
