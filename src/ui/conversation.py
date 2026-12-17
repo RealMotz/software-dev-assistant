@@ -4,7 +4,7 @@ from langchain_core.exceptions import ModelError
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.chains import respond_to_conversation
-from src.state import ApplicationState
+from src.state import ApplicationState, ConversationPhase
 
 
 def render_conversation(
@@ -12,7 +12,19 @@ def render_conversation(
 ) -> None:
     title_col, phase_col = st.columns([2, 1], vertical_alignment="center")
     title_col.subheader("Conversation")
-    phase_col.caption("Phase: Discovery")
+    phase = phase_col.segmented_control(
+        "Conversation phase",
+        list(ConversationPhase),
+        default=state.phase,
+        required=True,
+        format_func=str.capitalize,
+        key="conversation_phase",
+        disabled=not state.has_prd,
+    )
+    if not state.has_prd:
+        phase_col.caption("Generate a PRD to unlock the technical phase.")
+    if isinstance(phase, ConversationPhase):
+        state.change_phase(phase)
 
     conversation = st.container(key="conversation", height=450, border=True)
     with conversation:
@@ -38,7 +50,7 @@ def render_conversation(
         try:
             with st.spinner("Generating a response…"):
                 response: AIMessage = respond_to_conversation(
-                    message, state.history, model
+                    message, state.history, model, state.phase, state.current_prd
                 )
         except ModelError:
             st.error("The model couldn't respond. Please try again.")

@@ -2,7 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
 from src.schemas import PRD
-from src.state import ApplicationState
+from src.state import ApplicationState, ConversationPhase
 
 
 @pytest.fixture
@@ -97,3 +97,37 @@ def test_has_prd_is_false_before_generation_and_true_afterward(prd):
     # Assert
     assert has_prd_before_generation is False
     assert has_prd_after_generation is True
+
+
+def test_technical_phase_requires_a_prd():
+    # Arrange
+    state = ApplicationState()
+
+    # Act
+    initial_phase = state.phase
+    state.change_phase(ConversationPhase.TECHNICAL)
+
+    # Assert
+    assert initial_phase is ConversationPhase.PRODUCT
+    assert state.phase is ConversationPhase.PRODUCT
+
+
+def test_can_switch_to_technical_and_back_with_the_same_conversation(prd):
+    # Arrange
+    state = ApplicationState()
+    message = HumanMessage(content="Build a dessert store.")
+    response = AIMessage(content="Let's start with guest checkout.")
+    state.add_turn(message, response)
+    state.update_prd(prd)
+
+    # Act
+    state.change_phase(ConversationPhase.TECHNICAL)
+    technical_phase = state.phase
+    state.change_phase(ConversationPhase.PRODUCT)
+
+    # Assert
+    assert technical_phase is ConversationPhase.TECHNICAL
+    assert state.phase is ConversationPhase.PRODUCT
+    assert state.history == [message, response]
+    assert state.current_prd == prd
+    assert state.prd_version == 1

@@ -22,6 +22,7 @@ chat_col, documents_col = st.columns([2, 1], gap="medium")
 
 if reset_requested or "app_state" not in st.session_state:
     st.session_state.app_state = ApplicationState()
+    st.session_state.pop("conversation_phase", None)
 
 state: ApplicationState = st.session_state.app_state
 

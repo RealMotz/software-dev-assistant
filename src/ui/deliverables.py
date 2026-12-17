@@ -3,7 +3,7 @@ from langchain_core.exceptions import ModelError, OutputParserException
 from langchain_core.language_models import BaseChatModel
 from pydantic import ValidationError
 
-from src.chains import generate_prd
+from src.chains import generate_prd, generate_technical_document
 from src.schemas import PRD
 from src.state import ApplicationState
 
@@ -94,13 +94,14 @@ def render_deliverables(state: ApplicationState, model: BaseChatModel | None) ->
     st.subheader("Deliverables")
 
     prd = state.current_prd
+    prd_markdown = _prd_markdown(prd) if prd else ""
     generate_requested = _render_document_card(
         title="Product Requirements (PRD)",
         status=f"Generated (v{state.prd_version})" if prd else "Not generated",
         key="prd",
         filename="prd.md",
         can_generate=model is not None and bool(state.history),
-        content=_prd_markdown(prd) if prd else "",
+        content=prd_markdown,
     )
     if generate_requested and model is not None and state.history:
         try:
@@ -112,12 +113,30 @@ def render_deliverables(state: ApplicationState, model: BaseChatModel | None) ->
             state.update_prd(candidate)
             st.rerun()
 
-    _render_document_card(
+    technical_status = "Not generated" if prd else "Requires PRD"
+    if state.technical_document:
+        technical_status = "Generated"
+    generate_requested = _render_document_card(
         title="Technical specification",
-        status="Requires PRD",
+        status=technical_status,
         key="technical",
         filename="technical_spec.md",
+        can_generate=model is not None and prd is not None,
+        content=state.technical_document,
     )
+    if generate_requested and model is not None and prd is not None:
+        try:
+            with st.spinner("Generating technical specification…"):
+                document = generate_technical_document(
+                    prd_markdown, state.history, model
+                )
+        except ModelError, OutputParserException, ValidationError:
+            st.error(
+                "The technical specification couldn't be generated. Please try again."
+            )
+        else:
+            state.technical_document = document
+            st.rerun()
 
     with st.container(border=True):
         st.markdown("**User stories**")

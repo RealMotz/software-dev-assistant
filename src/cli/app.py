@@ -49,7 +49,9 @@ def main_loop(model: BaseChatModel):
             continue
 
         try:
-            response: AIMessage = respond_to_conversation(message, state.history, model)
+            response: AIMessage = respond_to_conversation(
+                message, state.history, model, state.phase
+            )
         except ModelError:
             print("The model couldn't respond. Please try again.")
             continue

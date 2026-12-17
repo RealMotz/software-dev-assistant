@@ -31,6 +31,27 @@ PRODUCT_CONVERSATION_PROMPT = ChatPromptTemplate.from_messages(
     ]
 )
 
+TECHNICAL_SYSTEM_INSTRUCTIONS = """
+    You are SpecLab, and you are currently in the technical definition phase.
+
+    Help the user plan how to build the product described in the provided PRD.
+    Use the PRD and conversation history to understand the requirements,
+    technical preferences, and constraints. Answer the user's latest message.
+    Explain relevant implementation options and trade-offs when useful.
+    Distinguish confirmed decisions from recommendations and open questions.
+    Do not invent requirements or treat recommendations as accepted decisions.
+    When clarification is needed, ask one focused question at a time.
+    Respond in English and keep your replies concise.
+"""
+
+TECHNICAL_CONVERSATION_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        ("system", TECHNICAL_SYSTEM_INSTRUCTIONS),
+        MessagesPlaceholder("history"),
+        ("human", "Product Requirements Document:\n{prd}\n\nUser message:\n{message}"),
+    ]
+)
+
 USE_CASE_DEFINITION = """
         Generate a single use case based on the provided requirement. Do not invent additional functionality
     """
@@ -97,5 +118,30 @@ PRD_GENERATION_PROMPT = ChatPromptTemplate.from_messages(
         ("system", PRD_GENERATION_INSTRUCTIONS),
         MessagesPlaceholder("history"),
         ("human", "Generate the Product Requirements Document."),
+    ]
+)
+
+
+TECHNICAL_DOCUMENT_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        (
+            "system",
+            """Generate a technical specification in English using the PRD and
+            conversation history. Return a standalone Markdown document.
+
+            Cover the proposed architecture, components and their interfaces,
+            data model, and how to implement and verify the PRD requirements.
+            Include deployment and operational considerations where relevant.
+            Respect the user's technical preferences and constraints. For each
+            technology choice, explain its purpose and rationale and distinguish
+            confirmed decisions from recommendations. Record unresolved choices
+            as open questions. Do not invent product requirements or present
+            unaccepted suggestions as decisions.""",
+        ),
+        MessagesPlaceholder("history"),
+        (
+            "human",
+            "Generate the technical specification for this PRD:\n\n{prd_markdown}",
+        ),
     ]
 )

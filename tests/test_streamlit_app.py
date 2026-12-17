@@ -10,6 +10,7 @@ from langchain_google_genai.chat_models import GoogleAPIError
 from streamlit.testing.v1 import AppTest
 
 from src.schemas import PRD
+from src.state import ConversationPhase
 
 
 @pytest.mark.parametrize("model_fails", [False, True])
@@ -177,3 +178,127 @@ def test_generate_prd_from_conversation(monkeypatch, valid_prd_data):
 
     assert app.button(key="generate_prd").disabled
     assert app.get_by_key("download_prd").proto.disabled
+
+
+def test_conversation_switches_phases_after_prd_generation(monkeypatch, valid_prd_data):
+    # Arrange
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("LLM_PROVIDER", "google_genai")
+    model_inputs = []
+
+    def reply(prompt):
+        model_inputs.append([message.text for message in prompt.to_messages()])
+        return AIMessage(content=f"Reply {len(model_inputs)}")
+
+    model = RunnableLambda(reply)
+    monkeypatch.setattr("langchain.chat_models.init_chat_model", lambda **kwargs: model)
+    monkeypatch.setattr(
+        "src.ui.deliverables.generate_prd",
+        lambda history, model: PRD.model_validate(valid_prd_data),
+    )
+
+    # Act
+    app = AppTest.from_file("../main.py").run()
+    phase = app.segmented_control(key="conversation_phase")
+    initially_disabled = phase.disabled
+    initial_phase = phase.value
+    app.chat_input[0].set_value("Build a dessert store").run()
+    app.button(key="generate_prd").click().run()
+    phase = app.segmented_control(key="conversation_phase")
+    enabled_after_generation = not phase.disabled
+    phase.select(ConversationPhase.TECHNICAL).run()
+    app.chat_input[0].set_value("How should we store orders?").run()
+    app.segmented_control(key="conversation_phase").select(
+        ConversationPhase.PRODUCT
+    ).run()
+    history = [turn.markdown[0].value for turn in app.chat_message]
+    app.chat_input[0].set_value("Who can place an order?").run()
+    app.segmented_control(key="conversation_phase").select(
+        ConversationPhase.TECHNICAL
+    ).run()
+    app.sidebar.button[0].click().run()
+
+    # Assert
+    assert initially_disabled
+    assert initial_phase is ConversationPhase.PRODUCT
+    assert enabled_after_generation
+    assert "product definition phase" in model_inputs[0][0]
+    assert "technical definition phase" in model_inputs[1][0]
+    assert "Respond in English" in model_inputs[1][0]
+    assert model_inputs[1][1:3] == ["Build a dessert store", "Reply 1"]
+    assert valid_prd_data["introduction"] in model_inputs[1][-1]
+    assert model_inputs[1][-1].endswith("How should we store orders?")
+    assert history[1:] == [
+        "Build a dessert store",
+        "Reply 1",
+        "How should we store orders?",
+        "Reply 2",
+    ]
+    assert "product definition phase" in model_inputs[2][0]
+    assert model_inputs[2][1:] == [*history[1:], "Who can place an order?"]
+    assert not app.exception
+    assert (
+        app.segmented_control(key="conversation_phase").value
+        is ConversationPhase.PRODUCT
+    )
+    assert app.segmented_control(key="conversation_phase").disabled
+    assert len(app.chat_message) == 1
+
+
+def test_generate_technical_specification_from_prd_and_conversation(
+    monkeypatch, valid_prd_data
+):
+    # Arrange
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_MODEL", "test-model")
+    monkeypatch.setenv("LLM_PROVIDER", "google_genai")
+    preference = "Use PostgreSQL for orders."
+    specification = "# Technical specification\n\nStore orders in PostgreSQL."
+    model = FakeMessagesListChatModel(
+        responses=[
+            AIMessage(content="Let's start with guest checkout."),
+            AIMessage(content="PostgreSQL can store orders."),
+            AIMessage(content=specification),
+        ]
+    )
+    monkeypatch.setattr("langchain.chat_models.init_chat_model", lambda **kwargs: model)
+    monkeypatch.setattr(
+        FakeMessagesListChatModel,
+        "with_structured_output",
+        lambda self, schema: RunnableLambda(
+            lambda _: PRD.model_validate(valid_prd_data)
+        ),
+    )
+    invoke = FakeMessagesListChatModel.invoke
+
+    def check_generation_inputs(self, prompt, *args, **kwargs):
+        if self.i == 2:
+            messages = [message.text for message in prompt.to_messages()]
+            assert any(valid_prd_data["introduction"] in text for text in messages)
+            assert preference in messages
+        return invoke(self, prompt, *args, **kwargs)
+
+    monkeypatch.setattr(FakeMessagesListChatModel, "invoke", check_generation_inputs)
+    app = AppTest.from_file("../main.py").run()
+    initially_disabled = app.button(key="generate_technical").disabled
+
+    # Act
+    app.chat_input[0].set_value("Build a dessert store").run()
+    app.button(key="generate_prd").click().run()
+    app.segmented_control(key="conversation_phase").select(
+        ConversationPhase.TECHNICAL
+    ).run()
+    app.chat_input[0].set_value(preference).run()
+    app.button(key="generate_technical").click().run()
+    app.run()
+    download = app.get_by_key("download_technical").proto
+    app.button(key="generate_prd").click().run()
+
+    # Assert
+    assert initially_disabled
+    assert not download.disabled
+    assert download.url.endswith(".md")
+    assert app.get_by_key("download_technical").proto.disabled
+    assert not app.exception
+    assert not app.error
