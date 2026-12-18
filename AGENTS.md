@@ -6,7 +6,7 @@
 
 ## Build, Test, and Development Commands
 
-Use Python 3.15 or newer and `uv` to manage the environment and dependencies.
+Use Python 3.12 and `uv` to manage the environment and dependencies.
 
 - `uv sync` installs project and development dependencies.
 - `make run` loads `.env` and starts the Streamlit app.
